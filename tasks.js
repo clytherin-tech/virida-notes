@@ -1897,8 +1897,18 @@ function emptyIncomingText() {
    when its token moved past the last processed token. A malformed
    box is left exactly as found (the outside writer owns fixing
    it) and treated as processed at its current token, so a load
-   never spins on it. Nothing here may fail the load around it. */
-async function loadIncomingStash() {
+   never spins on it. Nothing here may fail the load around it.
+   v2.222: a forced read (the sync drain's own, see
+   drainIncomingBoxOnSync) stashes whenever entries wait, token
+   or no token: a token can stand at the processed mark while
+   entries still wait in the file (an append the drain's cleanup
+   re-read carried into the very file its write produced, judged
+   processed by the token alone), and the forced read is the
+   reader that finds them, on the next sync instead of the next
+   reload. The loads' own reads keep the token judgment exactly
+   as it stood, and a token-gated read remembers the box it
+   passed over (incomingGatedBox) for the drain door. */
+async function loadIncomingStash(force) {
   pendingIncoming = null;
   try {
     const file = await storeGetFile(INCOMING_FILE);
@@ -1907,6 +1917,7 @@ async function loadIncomingStash() {
         incomingProcessedToken = await storePutFile(INCOMING_FILE,
           emptyIncomingText(), null, "Create drop box", { fresh: true });
       } catch (err) { /* best effort; retried by the next load */ }
+      incomingGatedBox = null;
       return;
     }
     let parsed = null;
@@ -1914,14 +1925,30 @@ async function loadIncomingStash() {
     if (!parsed || !Array.isArray(parsed.notes) ||
         !Array.isArray(parsed.rejected)) {
       incomingProcessedToken = file.token;
+      incomingGatedBox = null;
       return;
     }
-    if (file.token !== incomingProcessedToken) {
+    if (file.token !== incomingProcessedToken ||
+        (force && parsed.notes.length)) {
       pendingIncoming = {
         token: file.token,
         notes: parsed.notes.slice(),
         rejected: parsed.rejected.slice()
       };
+      incomingGatedBox = null;
+    } else {
+      /* Token-gated: the token says this file was judged,
+         yet entries wait in it (the drain's own cleanup
+         can carry an appended entry under the token it
+         sets). Remember what the read saw; the sync's
+         drain door spends it when the calling pass was
+         one that judged the box, so the rescue costs no
+         second read. */
+      incomingGatedBox = parsed.notes.length ? {
+        token: file.token,
+        notes: parsed.notes.slice(),
+        rejected: parsed.rejected.slice()
+      } : null;
     }
   } catch (err) { /* a failed read idles the box for this load */ }
 }
@@ -2756,6 +2783,7 @@ async function processIncomingBox() {
     const fresh = await storeGetFile(INCOMING_FILE);
     if (!fresh) {
       incomingProcessedToken = pending.token;
+      incomingStuckPossible = false;
     } else {
       let freshParsed = null;
       try { freshParsed = JSON.parse(fresh.text); } catch (err) {
@@ -2764,6 +2792,7 @@ async function processIncomingBox() {
       if (!freshParsed || !Array.isArray(freshParsed.notes) ||
           !Array.isArray(freshParsed.rejected)) {
         incomingProcessedToken = fresh.token;
+        incomingStuckPossible = false;
       } else {
         const remaining = subtractDropboxEntries(freshParsed.notes,
           removalKeys);
@@ -2783,9 +2812,24 @@ async function processIncomingBox() {
         } else {
           incomingProcessedToken = fresh.token;
         }
+        /* v2.222: whatever this cleanup leaves standing
+           in the box was not processed by this drain, and
+           it now stands under the token just set as
+           processed: no load will stash it again and no
+           feed judgment will name it. The bookkeeping
+           remembers, and the next sync's drain door
+           spends one read on it (see
+           drainIncomingBoxOnSync). */
+        incomingStuckPossible = remaining.length > 0;
       }
     }
-  } catch (err) { /* left for the next sync, by design */ }
+  } catch (err) {
+    /* Left for the next sync, by design. v2.222: a
+       cleanup that could not judge the box leaves the
+       bookkeeping standing, so the next sync's drain
+       door looks once more. */
+    incomingStuckPossible = true;
+  }
   /* v2.218: the drain's outcomes join the drop box
      history the Settings Dropbox tab reads. The
      recording is a passenger (see
@@ -2833,6 +2877,75 @@ async function processIncomingBox() {
   }
 }
 
+/* v2.222: the sync drain (Chris, 2026-12-03: "Can you make it
+   grab the dropbox on Sync?"). Until this build the drain
+   inside syncNow ran only when the pass's own load had stashed
+   the box, and whole classes of sync cycles never looked at
+   it: a staged pass whose plan carried no incoming mark (an
+   autosave's probe, a reconnect), and the empty plan pass that
+   ends before any load. A clip the extension filed while the
+   app stood open waited for a watcher cycle that classified
+   its change, a full load, or a reload; in the incident, it
+   waited overnight. Now every sync cycle ends by grabbing the
+   box through this one door, under the same catalog write
+   hold and trailing render the standing drain ran under
+   (v2.131), and the door takes the calling pass's own word
+   for whether its load judged the box (boxJudged: a full
+   pass, or a staged pass whose plan marked the box):
+   - A judged pass spends what its load stashed, or, when
+     the load's token judgment passed the box over, the
+     gated evidence that read remembered (incomingGatedBox),
+     so the rescue costs no second read.
+   - A pass that never judged the box (a probe-only pass,
+     a narrow staged pass) spends nothing on it, unless
+     the drain cleanup's own bookkeeping
+     (incomingStuckPossible) says entries may wait under
+     the processed token: then the door spends the one
+     forced read, because no change feed judgment can see
+     that state.
+   Every other pass leaves the box untouched, so the staged
+   passes keep their read economy, and an empty box on a
+   sync stays a no-op: no history write, no toast, no box
+   rewrite. The drain's failures stay contained inside it,
+   exactly as the block it replaces contained them; a
+   broken box must never fail the sync around it.
+   Concurrency: incomingDrainInFlight is the one guard. A
+   drain asked for while one runs coalesces into the running
+   one: it does not start a second, and it does not queue.
+   Termination: a drain leaves the box's notes subtracted
+   by its cleanup, so the sync a drain's own writes provoke
+   finds the box empty and stops; and the drain's cleanup
+   write to the box itself is recognized as this device's
+   own by its token (the watcher's standing rule), so it
+   starts no cycle of its own. */
+async function drainIncomingBoxOnSync(boxJudged) {
+  if (incomingDrainInFlight) { return; }
+  incomingDrainInFlight = true;
+  try {
+    if (!pendingIncoming && boxJudged && incomingGatedBox) {
+      pendingIncoming = incomingGatedBox;
+      incomingGatedBox = null;
+    }
+    if (!pendingIncoming && incomingStuckPossible) {
+      await loadIncomingStash(true);
+      if (!pendingIncoming) { incomingStuckPossible = false; }
+    }
+    if (!pendingIncoming) { return; }
+    holdCatalogWrites();
+    try {
+      await processIncomingBox();
+    } catch (err) {
+      console.warn("Drop box processing failed: " +
+        (err && err.message));
+    } finally {
+      releaseCatalogWrites();
+    }
+    renderAll();
+  } finally {
+    incomingDrainInFlight = false;
+  }
+}
+
 /* Sign out drops the catalog and drop box session state, like the
    version runtime state beside it: tokens and stashes belong to
    the signed in account, and the write timer must not fire into
@@ -2863,6 +2976,8 @@ function resetCatalogRuntimeState() {
   resetDocNotesState();
   pendingIncoming = null;
   incomingProcessedToken = null;
+  incomingGatedBox = null;
+  incomingStuckPossible = false;
   /* v2.142: the staged sync's session state (the judged
      position, any plan a poll left waiting, the deferred
      tail, and the retained listings) belongs to the
@@ -4833,7 +4948,12 @@ async function syncNow(showToast) {
          reads has moved since the last judged position,
          so there is nothing to settle. The position
          advances and the pass ends with the pill and
-         the toast, as a working pass ends. */
+         the toast, as a working pass ends.
+         v2.222: the drain door runs first even here,
+         spending its one read only when the drain's
+         bookkeeping says entries may wait (see
+         drainIncomingBoxOnSync). */
+      await drainIncomingBoxOnSync(false);
       advanceSyncStagedPosition(plan);
       refreshSyncPill();
       if (showToast) {
@@ -4963,18 +5083,15 @@ async function syncNow(showToast) {
        ahead of every render either way. The drain's
        failures stay contained inside it; a broken box
        must never fail the sync around it. */
-    if (pendingIncoming) {
-      holdCatalogWrites();
-      try {
-        await processIncomingBox();
-      } catch (err) {
-        console.warn("Drop box processing failed: " +
-          (err && err.message));
-      } finally {
-        releaseCatalogWrites();
-      }
-      renderAll();
-    }
+    /* v2.222: the drain runs through the sync drain's
+       one door now (drainIncomingBoxOnSync), told this
+       pass's own judgment of the box: a full pass judged
+       it, and so did a staged pass whose plan marked it.
+       The v2.131 placement stands: after the render,
+       because a deferred drain is not a promise the
+       session will live to keep. */
+    await drainIncomingBoxOnSync(
+      plan === null || !!(plan && plan.incoming));
     /* v2.36: the auto sync editor guard can let renderEditor
        return early when the OPEN note did not change, even
        when the sync rewrote a note that links to it; sweep

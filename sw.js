@@ -104,7 +104,7 @@
 
 "use strict";
 
-const CACHE_NAME = "snakescale-shell-2026-12-03-SSN-V22210";
+const CACHE_NAME = "snakescale-shell-2026-12-03-SSN-V22220";
 
 /* The shell, as paths relative to this worker's scope (the site
    root). "./" and "./index.html" are both listed: the first is the
@@ -152,11 +152,11 @@ const PAGE_KEY = "./index.html";
 const ASSET_HASHES = {
   "./index.html": "8418f6902c6cebde61ea7088a61618d51ab6bcf386c089f296031250c8e0ce31",
   "./styles.css": "88e1172a8b62448998de3605971f3c68bbc0a4dafb4e73bd2e08f4370bb8af7b",
-  "./version.js": "a1ff93c41ae2e828c7f772f6c8832d56e53cf291c62dbc97382a6744f8087a1b",
+  "./version.js": "255798fea3b323e0e094610c3035dd1efbc8ee7081bef1909ae4e97391916bff",
   "./core.js": "6ea9abe53601af2ea8bb7f5e97759d499118fbb73a6f9670c1c8cc8667a0493a",
   "./store.js": "74852453ec62164e9b24d3f7a2e8f816c530a2fc2bbece6059f92d9533ee76bd",
-  "./sync.js": "8d5dd7d9f7df7157df72b1c12dd3075bbc34c96a0eeabe6e974175ed3437e131",
-  "./tasks.js": "a538e039919fef07da1012eea39a803e507a69b1a96f47ccc72a73d999327047",
+  "./sync.js": "0c27a1e55679b07b25f9cb64f47b7244fb5df0f5be7b0f974daaa2e4d316ab16",
+  "./tasks.js": "b05ea513bef602e1871665ad0023e485c4f0fa63cb814734e870a7c51661a20b",
   "./notebooks.js": "5be9952677c62c5f5900e25df3421f2434400e5d8e8fb211438701257e7b2e57",
   "./home.js": "39c880e4084f66c887929140ed6e48bae5bd3134ba42c7803c04f88fd589a77f",
   "./calendar.js": "1d8926b971eecfa2a7cfd0e285272ad26bc8ff95a88138878f3dff1c078c79b4",

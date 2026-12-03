@@ -264,7 +264,13 @@ function buildIndexFromFolders(folderSlugs) {
    serializes a .md], rejected: [{entry, error, at}]}. It is
    created at store seeding and lazily by any load that finds it
    missing. After each load, syncNow runs processIncomingBox when
-   the file's token moved since the last processed token: valid
+   the file's token moved since the last processed token (v2.222:
+   and sync cycles grab the box through the drain door
+   besides: a cycle whose own load judged the box spends
+   the gated evidence its read remembered, and even a
+   probe-only cycle grabs the entries the cleanup's
+   bookkeeping says may wait under the processed token;
+   see drainIncomingBoxOnSync in tasks.js): valid
    entries become real app created notes through the normal save
    machinery, duplicates (same note id anywhere in the store) are
    skipped, entries naming a missing notebook land in the first
@@ -356,6 +362,25 @@ let lastCatalogEntriesText = null; /* its entries, serialized; the change test *
 let catalogArmed = false;          /* true once a load completed this session */
 let pendingIncoming = null;        /* {token, notes, rejected} from the load */
 let incomingProcessedToken = null; /* token of the box last fully processed */
+/* v2.222: the drain door's two pieces of bookkeeping (see
+   drainIncomingBoxOnSync in tasks.js). incomingGatedBox is
+   the box loadIncomingStash's latest read saw waiting but
+   passed over on the token judgment: its notes, remembered
+   so a sync whose own load judged the box can still spend
+   them without a second read. incomingStuckPossible is the
+   drain cleanup's word that the file it left may hold
+   entries under the token it set as processed, the one
+   state no change feed judgment can see. */
+let incomingGatedBox = null;
+let incomingStuckPossible = false;
+/* v2.222: the sync drain's one in-flight guard
+   (drainIncomingBoxOnSync in tasks.js). While a drain
+   runs, a further drain request coalesces into it:
+   no second drain starts and nothing queues behind
+   it; whatever the running drain leaves waiting is
+   the next sync's business, and its forced read
+   finds it there. */
+let incomingDrainInFlight = false;
 const noteBodyLoads = Object.create(null); /* note id -> in flight body load */
 
 /* The catalog entry for one note, in the collection named. Every
