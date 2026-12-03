@@ -1259,7 +1259,12 @@ async function undoNoteMove(entry) {
    v1.1 presentation: only the label text is replaced, so the status dot
    stays in place. The data-state value lets CSS give Offline an amber dot
    while reserving the red dot for the separate Conflict saved state; both
-   callers historically used the same "bad" class. */
+   callers historically used the same "bad" class.
+   v2.221: the Syncing state left the pill for the full app sync
+   overlay (updateSyncOverlay below); refreshSyncPill no longer sets
+   it here. The pill keeps Synced, the queued count, Offline, its
+   starting state, and the direct wordings setSyncPill is called
+   with (Conflict saved, Storage changed, Saved; copy kept). */
 function setSyncPill(kind, text) {
   const pill = document.getElementById("syncPill");
   if (!pill) { return; }
@@ -1280,14 +1285,53 @@ function setSyncPill(kind, text) {
 }
 function refreshSyncPill() {
   const queued = loadQueue().length;
+  /* v2.221: the overlay keys off the same signal the
+     pill's Syncing state used, a sync in flight while
+     online, judged here where that state was derived. */
+  updateSyncOverlay(state.online && state.syncing);
   if (!state.online) {
     setSyncPill("bad", "Offline" + (queued ? " (" + queued + " queued)" : ""));
-  } else if (state.syncing) {
-    setSyncPill("busy", "Syncing...");
   } else if (queued) {
     setSyncPill("busy", queued + " change(s) queued");
   } else {
     setSyncPill("ok", "Synced");
+  }
+}
+
+/* v2.221: the full app sync overlay (Chris, 2026-12-03).
+   While a sync runs, a white overlay at half
+   transparency covers the whole app with Syncing... in
+   Deep Forest green at its center, and it lifts the
+   moment the sync settles. Background syncs are
+   frequent and often sub-second, so the overlay stands
+   only once sync activity has stood continuously for
+   SYNC_OVERLAY_DELAY_MS: a sync that settles inside
+   the delay never shows it, and a standing overlay
+   hides at once when the activity ends. refreshSyncPill
+   is the one caller, with the same online-and-syncing
+   judgment the pill's Syncing state was derived from. */
+const SYNC_OVERLAY_DELAY_MS = 400;
+let syncOverlayTimer = null;
+let syncOverlayUp = false;
+function updateSyncOverlay(active) {
+  const overlay = document.getElementById("syncOverlay");
+  if (!overlay) { return; }
+  if (active) {
+    if (syncOverlayUp || syncOverlayTimer !== null) { return; }
+    syncOverlayTimer = setTimeout(function () {
+      syncOverlayTimer = null;
+      syncOverlayUp = true;
+      overlay.classList.remove("hidden");
+    }, SYNC_OVERLAY_DELAY_MS);
+    return;
+  }
+  if (syncOverlayTimer !== null) {
+    clearTimeout(syncOverlayTimer);
+    syncOverlayTimer = null;
+  }
+  if (syncOverlayUp) {
+    syncOverlayUp = false;
+    overlay.classList.add("hidden");
   }
 }
 

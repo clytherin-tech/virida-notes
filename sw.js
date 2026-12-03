@@ -104,7 +104,7 @@
 
 "use strict";
 
-const CACHE_NAME = "snakescale-shell-2026-11-24-SSN-V22200";
+const CACHE_NAME = "snakescale-shell-2026-12-03-SSN-V22210";
 
 /* The shell, as paths relative to this worker's scope (the site
    root). "./" and "./index.html" are both listed: the first is the
@@ -150,10 +150,10 @@ const PAGE_KEY = "./index.html";
    build if this block is stale. Never edit it by hand. */
 // BEGIN GENERATED ASSET HASHES (gen_asset_hashes.py)
 const ASSET_HASHES = {
-  "./index.html": "92713475c731e92d1336c9492b6c0cb972604164c9277e7db1795597d619ad99",
-  "./styles.css": "0e3e598fd211ed166a571ff17fb941de25317f9b99fef8974badaf7b93e75bd9",
-  "./version.js": "d8bab82825e6f6b2eb14012d3fd201aa918373344e226b5193651ac811959b1e",
-  "./core.js": "36eaa0b66706f4760d3eab96f8e4794c92e1a39796bd1b39eeb6dec50692801f",
+  "./index.html": "8418f6902c6cebde61ea7088a61618d51ab6bcf386c089f296031250c8e0ce31",
+  "./styles.css": "88e1172a8b62448998de3605971f3c68bbc0a4dafb4e73bd2e08f4370bb8af7b",
+  "./version.js": "a1ff93c41ae2e828c7f772f6c8832d56e53cf291c62dbc97382a6744f8087a1b",
+  "./core.js": "6ea9abe53601af2ea8bb7f5e97759d499118fbb73a6f9670c1c8cc8667a0493a",
   "./store.js": "74852453ec62164e9b24d3f7a2e8f816c530a2fc2bbece6059f92d9533ee76bd",
   "./sync.js": "8d5dd7d9f7df7157df72b1c12dd3075bbc34c96a0eeabe6e974175ed3437e131",
   "./tasks.js": "a538e039919fef07da1012eea39a803e507a69b1a96f47ccc72a73d999327047",

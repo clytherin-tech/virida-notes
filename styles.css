@@ -279,6 +279,39 @@ mark.ss-hit{background:var(--hit-bg);color:var(--hit-text);border:1px solid var(
 .loading-word span{color:var(--accent);}
 .loading-status{font-size:14.5px;color:#CFE5D3;min-height:21px;}
 
+/* ---------- v2.221 sync overlay ----------
+   The whole app's syncing surface (Chris, 2026-12-03,
+   his approved preview): a white overlay at 50 percent
+   transparency over the whole app, edge to edge at
+   desktop and phone widths alike, the app faintly
+   visible beneath at about half strength, with
+   Syncing... in the Deep Forest primary green (#14532D,
+   the palette's primary, held constant like the hit
+   frame's green) centered in it. The white and the
+   green are the same in both themes by his choice: the
+   overlay is his chosen design, not a themed surface,
+   and the word lands over the note page, which is
+   white in both themes. It stands above all app
+   furniture (the modal at 80, the menus below it; the
+   one higher layer, the floating widget ghost at 1200,
+   is inert to the pointer), so a sync reads as
+   covering the whole app, dialogs and menus included,
+   and it takes the pointer while it stands. core.js
+   shows it only once sync activity has stood for the
+   anti-flicker delay and hides it the moment the sync
+   settles, so quick background syncs never flash it.
+   No animation: it stands or it does not, which is
+   also the reduced motion behavior. */
+#syncOverlay{
+  position:fixed;inset:0;z-index:1250;
+  display:flex;align-items:center;justify-content:center;
+  background:rgba(255,255,255,.5);
+}
+.sync-overlay-word{
+  font-size:clamp(30px,5.5vw,46px);font-weight:800;
+  color:#14532D;letter-spacing:.2px;
+}
+
 /* ---------- full screen gates (setup, lock, repo connect) ---------- */
 /* v1.1: the gates are now a centered brand moment rather than a form on a
    plain page: a Deep Forest gradient behind one soft, rounded card. */

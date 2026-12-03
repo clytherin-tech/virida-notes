@@ -5941,6 +5941,20 @@
 </div>
 
 <!-- ==========================================================================
+     v2.221 SYNC OVERLAY
+     Chris's call (2026-12-03): the syncing indication
+     leaves the sidebar pill for the whole app. While a
+     sync runs past a brief moment, this white overlay at
+     half transparency covers the app edge to edge, its
+     green Syncing... word a live status, and it lifts
+     the moment the sync settles. core.js drives it from
+     the same signal the pill's Syncing state used.
+     ========================================================================== -->
+<div id="syncOverlay" class="hidden" role="status" aria-live="polite">
+  <div class="sync-overlay-word">Syncing...</div>
+</div>
+
+<!-- ==========================================================================
      SCREEN: first time setup (v2.0)
      Shown on a device that has never connected. SnakeScale has exactly
      one storage story: the user's own Google Drive, reached with Sign

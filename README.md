@@ -115,4 +115,4 @@ AGPL-3.0. See the LICENSE file. Anyone can use, study, and share this code, and 
 
 ## Current status
 
-Version 2.220.0, build stamp 2026-11-24-SSN-V22200. Table round 6: the table selector strips now clip below the formatting toolbar, whose sticky stand inside the editor's own scroll area the round 5 clip never measured, so no letter or number tab can paint over the toolbar again; and a right-click on a row or column tab opens a menu at the pointer carrying that tab's own add and delete actions plus the Table menu's formatting tools, while the right-click itself selects nothing, so the cells already highlighted stay the formatting target and only a left-click selects a whole row or column.
+Version 2.221.0, build stamp 2026-12-03-SSN-V22210. The syncing indication leaves the sidebar pill for a full app overlay: while a sync runs past a brief moment, a white overlay at half transparency covers the whole app with Syncing... in Deep Forest green at its center, and lifts the moment the sync settles, so quick background syncs never flash it; the pill keeps its other states, Synced, the queued count, Offline, and the conflict and saved wordings.

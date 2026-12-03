@@ -17,5 +17,5 @@
    the split they live here, in the first script the
    shell loads, so every other part reads the same two
    values and no other file hardcodes them. */
-const APP_BUILD = "2026-11-24-SSN-V22200";
-const APP_VERSION = "2.220.0";
+const APP_BUILD = "2026-12-03-SSN-V22210";
+const APP_VERSION = "2.221.0";
